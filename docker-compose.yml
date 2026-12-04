@@ -1,6 +1,7 @@
 services:
 
   # FastAPI Authorization Server
+  #maps your computer's port 8000 to the container's port 8000.
   auth-server:
     build:
       context: ./auth-server
@@ -13,11 +14,12 @@ services:
       APP_VERSION: "1.0.0"
       DEBUG: "true"
       DATABASE_URL: postgresql+psycopg://authforge:authforge_dev@postgres:5432/authforge
+    #Makes FastAPI wait until PostgreSQL passes its health check before starting.
     depends_on:
       postgres:
         condition: service_healthy
 
-  # PostgreSQL Database
+  # PostgreSQL Database, Maps host port 5432 to container port 5432.
   postgres:
     image: postgres:16
     container_name: authforge-db
@@ -35,6 +37,6 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
-
+#Persists database data even if the PostgreSQL container is removed.  
 volumes:
   postgres_data:

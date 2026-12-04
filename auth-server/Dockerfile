@@ -7,7 +7,7 @@ WORKDIR /app
 # 3. Copy requirements.txt into the container
 COPY requirements.txt .
 
-# 4. Install Python dependencies
+# 4. Install Python dependencies, --no--cache-dir flag keeps the image smaller  
 RUN pip install --no-cache-dir -r requirements.txt
 
 # 5. Copy application code into the container
