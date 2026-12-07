@@ -14,10 +14,14 @@ services:
       APP_VERSION: "1.0.0"
       DEBUG: "true"
       DATABASE_URL: postgresql+psycopg://authforge:authforge_dev@postgres:5432/authforge
+      SESSION_HTTPS_ONLY: "false"
+      SESSION_MAX_AGE: "1800"
     #Makes FastAPI wait until PostgreSQL passes its health check before starting.
     depends_on:
       postgres:
         condition: service_healthy
+    env_file:
+      - ./auth-server/.env
 
   # PostgreSQL Database, Maps host port 5432 to container port 5432.
   postgres:
@@ -29,7 +33,7 @@ services:
       POSTGRES_USER: authforge
       POSTGRES_PASSWORD: authforge_dev
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
