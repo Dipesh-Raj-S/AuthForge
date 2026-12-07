@@ -1,11 +1,11 @@
 from app.services.exceptions import EmailAlreadyRegistered
-from starlette.status import HTTP_409_CONFLICT
+
 from app.db.session import get_db
 from sqlalchemy.orm import Session
 from fastapi import APIRouter, status, Depends, HTTPException
-from app.schemas.auth import RegisterRequest
+from app.schemas.auth import RegisterRequest,LoginRequest
 
-from app.services.user_service import register_user
+from app.services.user_service import register_user,login_user
 #Think of APIRouter as a mini FastAPI application that groups related endpoints together.
 router=APIRouter()
 
@@ -55,11 +55,24 @@ def regiter(data: RegisterRequest,db: Session=Depends(get_db)):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT,
                             detail="Email already registered"
         )
-    
-    
     return{
-        "message":"Registration request received",
+        "message":"User registered successfully",
         "email":user.email,
         "name":user.name
     }
+
+@router.post("/login",status_code=status.HTTP_200_OK)
+def login(data:LoginRequest,db:Session=Depends(get_db)):
     
+    user=login_user(db=db,email=data.email,password=data.password)
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password"
+        )
+    return{
+        "message":"Login successful",
+        "email":user.email,
+        "name":user.name
+    }
+            
