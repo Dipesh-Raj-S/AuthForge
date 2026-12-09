@@ -1,5 +1,6 @@
 #The repository knows how to communicate with PostgreSQL. It doesn't decide whether registration is allowed.
 
+from uuid import UUID
 from app.models.user import User
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -25,3 +26,7 @@ def create(db:Session,email:str,password_hash:str,name:str | None=None):
         raise
     db.refresh(user)
     return user
+
+def get_by_id(db:Session,user_id:UUID):
+    statement=select(User).where(User.id==user_id)
+    return db.scalar(statement)

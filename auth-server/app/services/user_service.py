@@ -3,7 +3,7 @@ from app.services.exceptions import EmailAlreadyRegistered
 from sqlalchemy.orm import Session
 from app.crypto.hashing import hash_password, verify_password
 from app.repositories import user_repo
-
+from app.crypto.hashing import DUMMY_PASSWORD_HASH
 def register_user(db: Session,email:str,password:str,name: str | None=None):
     #normalise the email
     email=email.strip().lower()
@@ -33,6 +33,7 @@ def login_user(db: Session,email:str,password:str):
     email=email.strip().lower()
     user=user_repo.get_by_email(db,email)
     if not user:
+        verify_password(password,DUMMY_PASSWORD_HASH)
         return None
     
     if not verify_password(password,user.password_hash):
