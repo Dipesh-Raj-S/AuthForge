@@ -1,13 +1,17 @@
 #This model represents applications that use AuthForge for authentication
 # for example, our future React demo clien like myTask
 
+import enum
 from sqlalchemy import Text
 from app.db.base import Base
 from uuid import uuid4
 
-from sqlalchemy import Column, String, DateTime, Boolean, func
+from sqlalchemy import Column, String, DateTime, Boolean, func,Enum,CheckConstraint
 from sqlalchemy.dialects.postgresql import UUID,ARRAY
 
+class ClientType(str, enum.Enum):
+  PUBLIC = "public"
+  CONFIDENTIAL = "confidential"
 
 class Client(Base):
     __tablename__="clients"
@@ -15,7 +19,16 @@ class Client(Base):
     id=Column(UUID(as_uuid=True),primary_key=True,default=uuid4)
     client_id=Column(String(25),unique=True,nullable=False)
     client_name=Column(String(100),nullable=False)
-    client_type=Column(String(20),nullable=False)# public and confidential
+    client_type = Column(
+    Enum(
+        ClientType,
+        native_enum=False,
+        values_callable=lambda enum_cls: [member.value for member in enum_cls]
+    ),
+    default=ClientType.PUBLIC,
+    nullable=False
+    
+    )# public and confidential
     #public	--> Browser-based React application
     #confidential --> Backend application capable of protecting secrets
     client_secret_hash=Column(String(255),nullable=True) #allow NULL because public clients cannot securely store a secret.
@@ -30,3 +43,13 @@ class Client(Base):
         #- True: Client is active.
         #- False: Client has been disabled.
     created_at=Column(DateTime(timezone=True),server_default=func.now(),nullable=False)
+    __table_args__ = (
+    CheckConstraint(
+        """
+        (client_type = 'public' AND client_secret_hash IS NULL)
+        OR
+        (client_type = 'confidential' AND client_secret_hash IS NOT NULL)
+        """,
+        name="ck_client_secret_by_type"
+        ),
+    )

@@ -27,7 +27,7 @@ Therefore, AuthForge must verify that the requested redirect URI exactly matches
 
 from uuid import uuid4
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy import Column,String,ForeignKey
+from sqlalchemy import Column,String,ForeignKey,UniqueConstraint
 from app.db.base import Base
 
 class ClientRedirectUri(Base):
@@ -35,3 +35,4 @@ class ClientRedirectUri(Base):
     id=Column(UUID(as_uuid=True),primary_key=True,nullable=False,default=uuid4)
     client_id=Column(UUID(as_uuid=True),ForeignKey("clients.id"),unique=False,nullable=False)
     redirect_uri=Column(String,nullable=False)
+    __table_args__=(UniqueConstraint("client_id","redirect_uri",name="uq_clientid_redirecturi_constraint"),)
