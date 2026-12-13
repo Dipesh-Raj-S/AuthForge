@@ -25,6 +25,7 @@ If AuthForge accepts arbitrary redirect URLs, authorization codes could be sent 
 Therefore, AuthForge must verify that the requested redirect URI exactly matches one registered for that client.
 """
 
+from sqlalchemy.orm import relationship
 from uuid import uuid4
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy import Column,String,ForeignKey,UniqueConstraint
@@ -35,4 +36,5 @@ class ClientRedirectUri(Base):
     id=Column(UUID(as_uuid=True),primary_key=True,nullable=False,default=uuid4)
     client_id=Column(UUID(as_uuid=True),ForeignKey("clients.id"),unique=False,nullable=False)
     redirect_uri=Column(String,nullable=False)
+    client=relationship("Client",back_populates="redirect_uris")
     __table_args__=(UniqueConstraint("client_id","redirect_uri",name="uq_clientid_redirecturi_constraint"),)

@@ -1,6 +1,7 @@
 #This model represents applications that use AuthForge for authentication
 # for example, our future React demo clien like myTask
 
+from sqlalchemy.orm import relationship
 import enum
 from sqlalchemy import Text
 from app.db.base import Base
@@ -43,6 +44,8 @@ class Client(Base):
         #- True: Client is active.
         #- False: Client has been disabled.
     created_at=Column(DateTime(timezone=True),server_default=func.now(),nullable=False)
+    redirect_uris=relationship("ClientRedirectUri",back_populates="client",cascade="all, delete-orphan")
+
     __table_args__ = (
     CheckConstraint(
         """
