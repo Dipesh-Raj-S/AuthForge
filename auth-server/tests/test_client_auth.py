@@ -186,3 +186,107 @@ def test_oauth_exception_handler(test_client):
         "Client authentication failed"
     )
     assert response.headers["cache-control"] == "no-store"
+
+
+# --------------------------------------------------
+# 8. Authentication failure tests
+# --------------------------------------------------
+
+def test_wrong_client_secret(test_client, confidential_client):
+    credentials = base64.b64encode(
+        b"test-confidential:wrong-secret"
+    ).decode("utf-8")
+
+    response = test_client.post(
+        "/test-auth",
+        headers={"Authorization": f"Basic {credentials}"}
+    )
+
+    assert response.status_code == 401
+    assert response.json()["error"] == "invalid_client"
+
+
+def test_unknown_client(test_client):
+    credentials = base64.b64encode(
+        b"unknown-client:any-secret"
+    ).decode("utf-8")
+
+    response = test_client.post(
+        "/test-auth",
+        headers={"Authorization": f"Basic {credentials}"}
+    )
+
+    assert response.status_code == 401
+    assert response.json()["error"] == "invalid_client"
+
+
+def test_inactive_client(test_client, confidential_client):
+    confidential_client.is_active = False
+
+    response = test_client.post(
+        "/test-auth",
+        data={
+            "client_id": "test-confidential",
+            "client_secret": "my-test-secret"
+        }
+    )
+
+    assert response.status_code == 401
+    assert response.json()["error"] == "invalid_client"
+
+
+def test_malformed_basic_header(test_client):
+    response = test_client.post(
+        "/test-auth",
+        headers={"Authorization": "Basic invalid-base64"}
+    )
+
+    assert response.status_code == 401
+    assert response.json()["error"] == "invalid_client"
+
+
+def test_missing_client_id(test_client):
+    response = test_client.post(
+        "/test-auth",
+        data={}
+    )
+
+    assert response.status_code == 400
+    assert response.json()["error"] == "invalid_request"
+
+
+def test_secret_in_query_string_is_ignored(
+    test_client,
+    confidential_client
+):
+    response = test_client.post(
+        "/test-auth?client_secret=my-test-secret",
+        data={"client_id": "test-confidential"}
+    )
+
+    assert response.status_code == 401
+    assert response.json()["error"] == "invalid_client"
+
+def test_allowed_grant_type(test_client, public_client):
+    response = test_client.post(
+        "/test-auth",
+        data={
+            "client_id": "test-public-client",
+            "grant_type": "authorization_code"
+        }
+    )
+
+    assert response.status_code == 200
+    assert response.json()["client_id"] == "test-public-client"
+
+def test_disallowed_grant_type(test_client, public_client):
+    response = test_client.post(
+        "/test-auth",
+        data={
+            "client_id": "test-public-client",
+            "grant_type": "client_credentials"
+        }
+    )
+
+    assert response.status_code == 400
+    assert response.json()["error"] == "unauthorized_client"

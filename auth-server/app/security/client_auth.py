@@ -47,6 +47,8 @@ client_secret	    Verify confidential clients
 async def authenticate_client(request:Request,db:Session=Depends(get_db)):
     auth_header=request.headers.get("Authorization")
     #print(auth_header)
+    #Think of form as a collection of fields submitted by the application.
+    form =await request.form()
 
     # Case 1: Basic authentication
     if auth_header is not None:
@@ -61,9 +63,6 @@ async def authenticate_client(request:Request,db:Session=Depends(get_db)):
         client_id, client_secret = credentials
     # Case 2: Form authentication
     else:
-        #Think of form as a collection of fields submitted by the application.
-        form =await request.form()
-
         client_id =form.get("client_id")
         client_secret= form.get("client_secret")
     
@@ -116,4 +115,12 @@ async def authenticate_client(request:Request,db:Session=Depends(get_db)):
                 description="Client authentication failed",
                 status_code=401
             )
+    grant_type = form.get("grant_type")
+
+    if grant_type and grant_type not in client.allowed_grants:
+        raise OAuthError(
+            error="unauthorized_client",
+            description="Client is not authorized to use this grant type",
+            status_code=400
+        )
     return client
