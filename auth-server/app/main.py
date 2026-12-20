@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from app.config import settings
 from starlette.middleware.sessions import SessionMiddleware
 from app.routers.auth import router as auth_router
+from app.routers.authorize import router as authorise_router
 
 
 from fastapi import Request
@@ -70,6 +71,7 @@ app.add_middleware(
     max_age=settings.session_max_age,
 )
 app.include_router(auth_router)
+app.include_router(authorise_router)
 
 @app.get("/health")
 def health_check():

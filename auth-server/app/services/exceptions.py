@@ -17,3 +17,6 @@ class OAuthError(Exception):
 
         super().__init__(description)
         #initializes the parent Exception class so Python handles it like a normal exception.
+
+class ValidateError(Exception):
+    pass

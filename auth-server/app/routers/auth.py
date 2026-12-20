@@ -1,3 +1,4 @@
+from fastapi.responses import RedirectResponse
 import secrets
 from uuid import UUID
 from app.services.exceptions import EmailAlreadyRegistered
@@ -75,6 +76,10 @@ def login(data:LoginRequest,request:Request,db:Session=Depends(get_db)):
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password"
         )
+    #preserving the pending authorization before clearing the session
+    pending_authorization=request.session.get("pending_authorization")
+    
+    #clear the old session to prevent session fixation
     request.session.clear()
     request.session["user_id"] = str(user.id)#saves the logged-in user's ID into their active session
     """
@@ -90,11 +95,14 @@ def login(data:LoginRequest,request:Request,db:Session=Depends(get_db)):
         "user_id": "a82f-91bc-..."
     }
     """
-    return{
-        "message":"Login successful",
-        "email":user.email,
-        "name":user.name
-    }
+    if pending_authorization:
+        return RedirectResponse(url=pending_authorization,status_code=303)
+    else:        
+        return{
+            "message":"Login successful",
+            "email":user.email,
+            "name":user.name
+        }
         
 @router.get("/profile",status_code=status.HTTP_200_OK)
 def profile(request:Request,db:Session=Depends(get_db)):
@@ -146,3 +154,7 @@ def csrf(request:Request):
     return{
         "csrf":csrf_token
     }
+
+@router.get("/login")
+def login_page():
+    return {"message": "AuthForge login page"}
