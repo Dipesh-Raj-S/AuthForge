@@ -113,7 +113,7 @@ def profile(request:Request,db:Session=Depends(get_db)):
             detail="Not authenticated"
         )
     user=get_by_id(db,UUID(user_id))
-    """
+    """ 
     What if the user was deleted from PostgreSQL after logging in?
     get_by_id() would return None, and user.is_active would cause an AttributeError.
     """

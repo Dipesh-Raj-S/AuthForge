@@ -1,3 +1,4 @@
+from app.services.consent_service import check_existing_consent
 from fastapi.responses import RedirectResponse
 from uuid import UUID
 from app.repositories.user_repo import get_by_id
@@ -48,5 +49,21 @@ async def authorize(request:Request,params:Annotated[AuthorizeParams,Query()],db
         raise ValidateError("User not found")
     if not user.is_active:
         raise ValidateError("User not active")
-    return user_id
+    
+    requested_scopes=params.scope.split()
+    consent_required=check_existing_consent(db,user_id,client_from_db.id,requested_scopes)
+
+    #values came through the original URL, not the session.Session data and request URL parameters are two different things.
+    #The redirect only tells the browser where to navigate. It doesn't automatically carry the previous request's parameters.
+    #Then the frontend can submit the user's decision, and the backend can recover the original authorization context.
+    if consent_required:
+        request.session["pending_authorization"]=(request.url.path+"?"+request.url.query)
+        return RedirectResponse(url="http://localhost:5174/consent",status_code=303)
+    
+    #from here consent already exists 
+    #we will continue towads authorization code issueing feature
+    
+
+
+    
 

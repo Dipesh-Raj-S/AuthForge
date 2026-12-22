@@ -3,11 +3,14 @@ from app.config import settings
 from starlette.middleware.sessions import SessionMiddleware
 from app.routers.auth import router as auth_router
 from app.routers.authorize import router as authorise_router
+from app.routers.consent import router as consent_router
 
 
 from fastapi import Request
 from fastapi.responses import JSONResponse
 from app.services.exceptions import OAuthError
+
+from fastapi.middleware.cors import CORSMiddleware
 
 app=FastAPI(title=settings.app_name,description="OAuth 2.0 and OpenID Connect Authorization Server", version=settings.app_version)
 
@@ -61,7 +64,35 @@ async def oauth_exception_handler(
     headers	        HTTP response headers
     """
 
+## MIDDLEWARE
+"""
+Middleware ordering matters: Starlette builds a middleware stack, and the last middleware added is the outermost user middleware.
+This arrangement lets session handling run inside CORS handling.
+"""
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5174"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"]
+)
+"""
+Cross-Origin Resource Sharing (CORS).
+Your frontend runs at: http://localhost:5174
+Your backend runs at: http://localhost:8000
+Although both use localhost, their ports differ. Therefore, they are different origins.
+Browsers enforce the Same-Origin Policy. This prevents JavaScript running on one origin from freely accessing responses from another origin.
+CORS allows your backend to explicitly tell the browser which origins can access its responses.
 
+- allow_origins: Only the listed frontend origin is allowed.
+- allow_credentials=True: Allows browser requests to include cookies.
+- allow_methods=["*"]: Allows all HTTP methods.
+- allow_headers=["*"]: Allows all request headers, including your X-CSRF-Token.
+
+CORS is a browser access-control mechanism, not authentication or CSRF protection. It doesn't replace your existing CSRF validation.
+"""
+
+#Starlette's session cookie is signed, not encrypted. Don't put passwords or secrets in it.
 
 app.add_middleware(
     SessionMiddleware,
@@ -70,8 +101,17 @@ app.add_middleware(
     https_only=settings.session_https_only,
     max_age=settings.session_max_age,
 )
+"""
+secret_key  	Signs the session cookie
+same_site="lax"	Restricts when browsers send the cookie cross-site
+https_only	    Controls whether the cookie requires HTTPS
+max_age	        Session cookie lifetime in seconds
+"""
+
 app.include_router(auth_router)
 app.include_router(authorise_router)
+app.include_router(consent_router)
+
 
 @app.get("/health")
 def health_check():
