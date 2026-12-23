@@ -84,11 +84,7 @@ async def request_scope(request:Request,db:Session=Depends(get_db)):
 
     
 @router.post("/consent/allow")
-async def user_consent_choice(
-    data: ConsentRequest,
-    request: Request,
-    db: Session = Depends(get_db)
-):
+async def user_consent_choice(data: ConsentRequest,request: Request,db: Session = Depends(get_db)):
     # Retrieve pending session information
     pending_auth = request.session.get("pending_authorization")
     pending_scopes = request.session.get("pending_consent_scopes")
@@ -143,7 +139,8 @@ async def user_consent_choice(
 
     #  Save approved scopes
     existing_consent = get_user_consent(db, user_id, client.id)
-
+    granted_scopes = list(set(existing_consent.scopes + approved_scopes))
+    request.session["granted_scopes"] = granted_scopes
     try:
         if existing_consent:
             update_consent(db, user_id, client.id, approved_scopes)
@@ -155,18 +152,20 @@ async def user_consent_choice(
             status_code=500,
             detail="Unable to save consent"
         )
-
-    # 6. Update the original authorization URL to contain
-    # only the scopes approved by the user.
+    #Initially, params["scope"] contained all the scopes requested by the client, extracted from the original authorization URL.
+    #  Update the original authorization URL to contain only the scopes approved by the user.
     params["scope"] = [" ".join(approved_scopes)]
 
-    updated_query = urlencode(
-        [(key, value) for key, values in params.items() for value in values]
-    )
-
-    pending_auth = urlparse(pending_auth)._replace(
-        query=updated_query
-    ).geturl()
+    #Convert the dictionary back into a query string
+    updated_query = urlencode([(key, value) for key, values in params.items() for value in values])
+    """
+    iterates through every key and its list of values.
+    For our example, the list comprehension produces:
+    [    ("client_id", "demo-client"),    ("scope", "openid profile")]
+    Then urlencode() converts these key-value pairs into a URL-encoded query string:
+    client_id=demo-client&scope=openid+profile
+    """
+    pending_auth = urlparse(pending_auth)._replace(query=updated_query).geturl()
 
     # 7. Clear pending consent information
     request.session.pop("pending_consent_scopes", None)
@@ -178,10 +177,7 @@ async def user_consent_choice(
     
 
 @router.post("/consent/deny")
-async def user_consent_deny(
-    request: Request,
-    db: Session = Depends(get_db)
-):
+async def user_consent_deny(request: Request,db: Session = Depends(get_db)):
     pending_auth = request.session.get("pending_authorization")
 
     if not pending_auth:
@@ -232,3 +228,10 @@ async def user_consent_deny(
     request.session.pop("pending_consent_scopes", None)
 
     return RedirectResponse(url=error_url, status_code=303)
+
+    """
+    The client originally sent:
+    state=abc123
+    When AuthForge redirects back, it should return the same state value.
+    This allows the client to associate the response with its original authorization request and helps protect against CSRF.
+    """

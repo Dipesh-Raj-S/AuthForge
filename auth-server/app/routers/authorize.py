@@ -51,15 +51,23 @@ async def authorize(request:Request,params:Annotated[AuthorizeParams,Query()],db
         raise ValidateError("User not active")
     
     requested_scopes=params.scope.split()
-    consent_required=check_existing_consent(db,user_id,client_from_db.id,requested_scopes)
+    # to check whether scopes were already approved in this consent flow
+    granted_scopes=request.session.get("granted_scopes")
+    if granted_scopes is not None:
+        #ensuure granted scopes belong to this authorization request
+        if not set(granted_scopes).issubset(set(requested_scopes)):
+            raise ValidateError("Invalid granted scopes")
 
-    #values came through the original URL, not the session.Session data and request URL parameters are two different things.
-    #The redirect only tells the browser where to navigate. It doesn't automatically carry the previous request's parameters.
-    #Then the frontend can submit the user's decision, and the backend can recover the original authorization context.
-    if consent_required:
-        request.session["pending_authorization"]=(request.url.path+"?"+request.url.query)
-        return RedirectResponse(url="http://localhost:5174/consent",status_code=303)
-    
+        effective_scopes=granted_scopes
+    else:
+        consent_required=check_existing_consent(db,user_id,client_from_db.id,requested_scopes)
+        #values came through the original URL, not the session. Session data and request URL parameters are two different things.
+        #The redirect only tells the browser where to navigate. It doesn't automatically carry the previous request's parameters.
+        #Then the frontend can submit the user's decision, and the backend can recover the original authorization context.
+        if consent_required:
+            request.session["pending_authorization"]=(request.url.path+"?"+request.url.query)
+            return RedirectResponse(url="http://localhost:5174/consent",status_code=303)
+        
     #from here consent already exists 
     #we will continue towads authorization code issueing feature
     
