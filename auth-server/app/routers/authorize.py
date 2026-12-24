@@ -1,3 +1,4 @@
+from urllib.parse import urlencode
 from app.repositories.client_repo import get_by_client_id
 from app.services.consent_service import check_existing_consent
 from fastapi.responses import RedirectResponse
@@ -35,7 +36,7 @@ async def authorize(request:Request,params:Annotated[AuthorizeParams,Query()],db
     if user_id is None:
         #raise ValidateError("kindly login or register account")
         request.session["pending_authorization"]=(request.url.path+"?"+request.url.query)#preserves the original URL, including its query parameters.
-        return RedirectResponse(url="/login",status_code=303)
+        return RedirectResponse(url="http://localhost:5174",status_code=303)
 
     # Converting the session string into a UUID safely
     #because we stored like this request.session["user_id"] = str(user.id)
@@ -81,4 +82,6 @@ async def authorize(request:Request,params:Annotated[AuthorizeParams,Query()],db
     #we will continue towads authorization code issueing feature
     
     auth_code=authorisation_code_service(request,client_from_db,redirect_uri,effective_scopes,code_challenge,code_challenge_method,nonce,db)
-    return auth_code
+    
+    params = urlencode({"code": auth_code, "state": state})
+    return RedirectResponse(url=f"{redirect_uri}?{params}",status_code=303)
