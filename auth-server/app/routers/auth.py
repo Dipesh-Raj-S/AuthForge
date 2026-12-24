@@ -96,7 +96,10 @@ def login(data:LoginRequest,request:Request,db:Session=Depends(get_db)):
     }
     """
     if pending_authorization:
-        return RedirectResponse(url=pending_authorization,status_code=303)
+        redirect_url = str(request.base_url).rstrip("/") + pending_authorization
+        return {
+            "redirect_url": redirect_url
+        }
     else:        
         return{
             "message":"Login successful",

@@ -65,12 +65,18 @@ function Login() {
       // fetch automatically follows HTTP redirects.
       // If login resumed an authorization request,
       // navigate the browser to the final URL.
-      if (response.redirected) {
-        window.location.assign(response.url)
-        return
+      const data = await response.json()
+
+      if (!response.ok) {
+          throw new Error(data.detail || 'Login failed')
       }
 
-      const data = await response.json()
+      if (data.redirect_url) {
+          window.location.assign(data.redirect_url)
+          return
+      }
+      
+      //const data = await response.json()
 
       if (!response.ok) {
         throw new Error(data.detail || 'Login failed')
