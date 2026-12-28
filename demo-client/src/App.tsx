@@ -1,3 +1,4 @@
+
 function generateCodeVerifier() {
   const array = new Uint8Array(32);
 
@@ -7,7 +8,6 @@ function generateCodeVerifier() {
     .map(byte => byte.toString(16).padStart(2, "0"))
     .join("");
 }
-
 
 async function generateCodeChallenge(verifier: string) {
   const encoder = new TextEncoder();
@@ -29,7 +29,52 @@ async function generateCodeChallenge(verifier: string) {
 }
 
 function App() {
+  const currentPath = window.location.pathname;
 
+  // CALLBACK PAGE
+  if (currentPath === "/callback") {
+    const params = new URLSearchParams(window.location.search);
+
+    const code = params.get("code");
+    const state = params.get("state");
+    const error = params.get("error");
+    const verifier = state
+      ? sessionStorage.getItem(`pkce_verifier_${state}`)
+      : null;
+
+    if (!code || !state || !verifier) {
+      return (
+        <main>
+          <h1>Authorization Failed</h1>
+          <p>Invalid or incomplete authorization response.</p>
+        </main>
+      );
+    }
+    if (error) {
+      return (
+        <main>
+          <h1>Authorization Failed</h1>
+          <p>{error}</p>
+        </main>
+      );
+    }
+
+    return (
+      <main>
+        <h1>AuthForge Callback</h1>
+
+        <p>
+          Authorization Code: {code ? "Received" : "Missing"}
+        </p>
+
+        <p>
+          State: {state ? "Received" : "Missing"}
+        </p>
+      </main>
+    );
+  }
+
+  // LOGIN FUNCTION
   const loginWithAuthForge = async () => {
 
     // 1. Generate PKCE verifier
@@ -48,7 +93,7 @@ function App() {
     // 5. Construct authorization request
     const params = new URLSearchParams({
       client_id: "demo-client",
-      redirect_uri: "http://localhost:3000/callback",
+      redirect_uri: "http://localhost:5173/callback",
       response_type: "code",
       scope: "openid profile email",
       state: state,
@@ -62,6 +107,7 @@ function App() {
       `http://localhost:8000/authorize?${params.toString()}`;
   };
 
+  // LOGIN PAGE
   return (
     <main>
       <h1>AuthForge</h1>
