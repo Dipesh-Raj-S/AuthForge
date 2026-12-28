@@ -66,8 +66,13 @@ async def authorize(request:Request,params:Annotated[AuthorizeParams,Query()],db
         if not set(granted_scopes).issubset(set(requested_scopes)):
             raise ValidateError("Invalid granted scopes")
 
+        # Ensure every requested scope has been approved
+        if not set(requested_scopes).issubset(set(granted_scopes)):
+            raise ValidateError("User has not approved all requested scopes")
+            
         effective_scopes=granted_scopes
     else:
+        #Has this particular user already approved these scopes for this particular client?
         consent_required=check_existing_consent(db,user_id,client_from_db.id,requested_scopes)
         #values came through the original URL, not the session. Session data and request URL parameters are two different things.
         #The redirect only tells the browser where to navigate. It doesn't automatically carry the previous request's parameters.
@@ -75,7 +80,8 @@ async def authorize(request:Request,params:Annotated[AuthorizeParams,Query()],db
         if consent_required:
             #request.session["pending_authorization"]=(request.url.path+"?"+request.url.query)
             return RedirectResponse(url="http://localhost:5174/consent",status_code=303)
-        
+        else:
+            effective_scopes = requested_scopes
         ##else part is like requested scopes are already given in permission (consent_required==False) in this case we directly go to authorziation code part..
         
     #from here consent already exists 

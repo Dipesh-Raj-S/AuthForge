@@ -1,4 +1,3 @@
-from time import timezone
 from app.repositories.authorisation import create_authorisation_code_record
 from uuid import UUID
 from starlette.status import HTTP_204_NO_CONTENT
@@ -13,7 +12,7 @@ from app.services.exceptions import ValidateError
 from app.security.validation import is_redirect_uri_registered,scopes_allowed
 import secrets
 import hashlib
-from datetime import datetime,timedelta
+from datetime import datetime,timedelta,timezone
 
 def validate_request(client_id:str,redirect_uri:str,response_type:str,scope:str,state:str,nonce:str,code_challenge:str,code_challenge_method:str,db:Session):
     if not client_id:
@@ -40,6 +39,7 @@ def validate_request(client_id:str,redirect_uri:str,response_type:str,scope:str,
     if "openid" not in requested_scopes:
         raise ValidateError("openid scope is required")
 
+    #Is this client even allowed to request these scopes?
     if not scopes_allowed(client, requested_scopes):
         raise ValidateError("Requested scopes not allowed")
 

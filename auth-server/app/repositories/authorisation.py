@@ -3,7 +3,7 @@ from sqlalchemy import DateTime
 from uuid import UUID
 from sqlalchemy.orm import Session
 
-def create_authorisation_code_record(db:Session,code_hash:str,client_id:UUID,user_id:UUID,redirect_uri:str,scope:list[str],code_challenge:str,code_challenge_method:str,nonce:str,expires_at:DateTime,used_at:DateTime|None,created_at:DateTime):
+def create_authorisation_code_record(db:Session,code_hash:str,client_id:UUID,user_id:UUID,redirect_uri:str,scope:list[str],code_challenge:str,code_challenge_method:str,nonce:str,expires_at:DateTime,used_at:DateTime|None):
     auth_code_record=AuthorizationCode(
         code_hash=code_hash,
         client_id=client_id,

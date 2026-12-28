@@ -1,3 +1,4 @@
+from app.services.exceptions import ValidateError
 from app.security.validation import is_redirect_uri_registered
 from app.repositories.user_consent_repo import get_user_consent, update_consent, create_consent, client_redirect_uri
 from fastapi.responses import RedirectResponse
@@ -130,16 +131,21 @@ async def user_consent_choice(data: ConsentRequest,request: Request,db: Session 
     if not set(approved_scopes).issubset(set(pending_scopes)):
         raise HTTPException(status_code=400, detail="Invalid approved scopes")
 
+    
+
+    #  Save approved scopes
+    existing_consent = get_user_consent(db, user_id, client.id)
+    existing_scopes = existing_consent.scopes if existing_consent else []
+    granted_scopes = list(dict.fromkeys(existing_scopes + approved_scopes))
+    
     # OIDC requires the openid scope to continue this request
-    if "openid" not in approved_scopes:
+    if "openid" not in granted_scopes:
         raise HTTPException(
             status_code=400,
             detail="The openid scope is required"
         )
-
-    #  Save approved scopes
-    existing_consent = get_user_consent(db, user_id, client.id)
-    granted_scopes = list(set(existing_consent.scopes + approved_scopes))
+    if not set(original_scopes.split()).issubset(set(granted_scopes)):
+        raise ValidateError("incomplete consent. Client requires approval of all the requested scopes")
     request.session["granted_scopes"] = granted_scopes
     try:
         if existing_consent:
@@ -152,26 +158,27 @@ async def user_consent_choice(data: ConsentRequest,request: Request,db: Session 
             status_code=500,
             detail="Unable to save consent"
         )
+    """
     #Initially, params["scope"] contained all the scopes requested by the client, extracted from the original authorization URL.
     #  Update the original authorization URL to contain only the scopes approved by the user.
     params["scope"] = [" ".join(approved_scopes)]
 
     #Convert the dictionary back into a query string
     updated_query = urlencode([(key, value) for key, values in params.items() for value in values])
-    """
+    
     iterates through every key and its list of values.
     For our example, the list comprehension produces:
     [    ("client_id", "demo-client"),    ("scope", "openid profile")]
     Then urlencode() converts these key-value pairs into a URL-encoded query string:
     client_id=demo-client&scope=openid+profile
-    """
+    
     pending_auth = urlparse(pending_auth)._replace(query=updated_query).geturl()
-
+    """
     # 7. Clear pending consent information
     request.session.pop("pending_consent_scopes", None)
 
     # Keep pending_authorization until authorization completes.
-    request.session["pending_authorization"] = pending_auth
+    #request.session["pending_authorization"] = pending_auth
 
     return RedirectResponse(url=pending_auth, status_code=303)
     
