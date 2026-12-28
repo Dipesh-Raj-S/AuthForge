@@ -13,6 +13,7 @@ from app.security.validation import is_redirect_uri_registered,scopes_allowed
 import secrets
 import hashlib
 from datetime import datetime,timedelta,timezone
+import re
 
 def validate_request(client_id:str,redirect_uri:str,response_type:str,scope:str,state:str,nonce:str,code_challenge:str,code_challenge_method:str,db:Session):
     if not client_id:
@@ -38,6 +39,16 @@ def validate_request(client_id:str,redirect_uri:str,response_type:str,scope:str,
 
     if "openid" not in requested_scopes:
         raise ValidateError("openid scope is required")
+
+    if not code_challenge:
+        raise ValidateError("code_challenge is missing")
+
+    if code_challenge_method!="S256":
+        raise ValidateError("Authforge does not support any other method except S256")
+
+    if not re.fullmatch(r"[A-Za-z0-9_-]{43}", code_challenge):
+        raise ValidateError("Invalid code challenge")
+    
 
     #Is this client even allowed to request these scopes?
     if not scopes_allowed(client, requested_scopes):
