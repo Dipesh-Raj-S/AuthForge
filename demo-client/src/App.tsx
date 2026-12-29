@@ -38,18 +38,11 @@ function App() {
     const code = params.get("code");
     const state = params.get("state");
     const error = params.get("error");
+
     const verifier = state
       ? sessionStorage.getItem(`pkce_verifier_${state}`)
       : null;
 
-    if (!code || !state || !verifier) {
-      return (
-        <main>
-          <h1>Authorization Failed</h1>
-          <p>Invalid or incomplete authorization response.</p>
-        </main>
-      );
-    }
     if (error) {
       return (
         <main>
@@ -59,17 +52,62 @@ function App() {
       );
     }
 
+    if (!code || !state || !verifier) {
+      return (
+        <main>
+          <h1>Authorization Failed</h1>
+          <p>Invalid or incomplete authorization response.</p>
+        </main>
+      );
+    }
+
+    // TOKEN EXCHANGE FUNCTION
+    const exchangeCodeForToken = async () => {
+      try {
+        const body = new URLSearchParams({
+          grant_type: "authorization_code",
+          code: code,
+          redirect_uri: "http://localhost:5173/callback",
+          client_id: "demo-client",
+          code_verifier: verifier
+        });
+
+        const response = await fetch("http://localhost:8000/token", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/x-www-form-urlencoded"
+          },
+          body: body
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.detail || "Token exchange failed");
+        }
+
+        console.log("Token response:", data);
+
+        return data;
+
+      } catch (err) {
+        console.error("Token exchange error:", err);
+        throw err;
+      }
+    };
+
     return (
       <main>
         <h1>AuthForge Callback</h1>
 
-        <p>
-          Authorization Code: {code ? "Received" : "Missing"}
-        </p>
+        <p>Authorization Code: Received</p>
+        <p>State: Received</p>
 
-        <p>
-          State: {state ? "Received" : "Missing"}
-        </p>
+        <button
+          onClick={exchangeCodeForToken}
+        >
+          Exchange Code for Tokens
+        </button>
       </main>
     );
   }
