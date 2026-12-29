@@ -4,6 +4,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from app.routers.auth import router as auth_router
 from app.routers.authorize import router as authorise_router
 from app.routers.consent import router as consent_router
+from app.routers.tokens import router as token_router
 
 
 from fastapi import Request
@@ -111,6 +112,7 @@ max_age	        Session cookie lifetime in seconds
 app.include_router(auth_router)
 app.include_router(authorise_router)
 app.include_router(consent_router)
+app.include_router(token_router)
 
 
 @app.get("/health")
