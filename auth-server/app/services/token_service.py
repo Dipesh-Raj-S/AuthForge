@@ -1,7 +1,5 @@
-from app.repositories.client_repo import get_by_client_id
 import hmac
 import base64
-from starlette.status import HTTP_404_NOT_FOUND, HTTP_401_UNAUTHORIZED
 from app.services.exceptions import ValidateError
 import hashlib
 from app.repositories.authorisation import get_authorisation_code_record, mark_authorisation_code_used
@@ -35,11 +33,11 @@ def verify_auth_code_pkce(db:Session,auth_code_received:str,redirect_uri:str,cli
     if auth_code_rec.used_at is not None:
         raise ValidateError("authorization code already used")
 
-    if auth_code_rec.expires_at <= datetime.now().time(timezone.utc):
+    if auth_code_rec.expires_at <= datetime.now(timezone.utc):
         raise ValidateError("authorization code expired")
     
-    client=get_by_client_id(db,client_id)
-    if not mark_authorisation_code_used(db,client.id):
+    #client=get_by_client_id(db,client_id)
+    if not mark_authorisation_code_used(db,auth_code_rec.id):
         raise ValidateError("authorization code already used")
     
     return auth_code_rec

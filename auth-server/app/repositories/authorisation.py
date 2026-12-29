@@ -1,4 +1,4 @@
-from select import select
+from sqlalchemy import select
 from app.models.authorization_code import AuthorizationCode
 from sqlalchemy import DateTime, update
 from uuid import UUID

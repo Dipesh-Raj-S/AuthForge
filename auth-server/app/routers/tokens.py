@@ -1,3 +1,5 @@
+from app.security.jwt_utils import create_jwt_token
+from datetime import datetime, timezone, timedelta
 from app.repositories.user_consent_repo import client_redirect_uri
 from app.repositories.client_repo import get_by_client_id
 from app.services.exceptions import ValidateError
@@ -32,9 +34,37 @@ def token(
     verified_record=verify_auth_code_pkce(db,code,redirect_uri,client.id,code_verifier)
 
     #generate access token and ID token
-
+    if not verified_record:
+        raise ValidateError("invalid authorisation code or pkce")
     
-    return {
-        "message": "Authorization code verified successfully",
-        "user_id": str(verified_record.user_id)
+    now = datetime.now(timezone.utc)
+    access_token_payload={
+        "iss":"http://localhost:8000",
+        "sub":str(verified_record.user_id),
+        "aud": "authforge-api",
+        "iat": now,
+        "exp": now+timedelta(minutes=6),
+        "scope": " ".join(verified_record.scope)
     }
+    access_token=create_jwt_token(access_token_payload)
+
+    id_token_payload={
+        "iss":"http:localhost:8000",
+        "sub":str(verified_record.user_id),
+        "aud": client_id,
+        "iat": now,
+        "exp": now+timedelta(minutes=6),
+        "nonce": verified_record.nonce
+    }
+    id_token=create_jwt_token(id_token_payload)
+
+    if not access_token or not id_token:
+        raise ValidateError("Error during token generation")
+
+    return {
+            "access_token": access_token,
+            "token_type": "Bearer",
+            "expires_in": 360,
+            "id_token": id_token,
+            "scope": " ".join(verified_record.scope)
+        }
