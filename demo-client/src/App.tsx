@@ -120,6 +120,23 @@ function App() {
         if (payload.nonce !== nonce) {
           throw new Error("ID token nonce mismatch");
         }
+        const apiResponse = await fetch(
+          "http://localhost:8001/protected",
+          {
+            method: "GET",
+            headers: {
+              "Authorization": `Bearer ${data.access_token}`
+            }
+          }
+        );
+
+        const apiData = await apiResponse.json();
+
+        if (!apiResponse.ok) {
+          throw new Error(apiData.detail || "Protected API request failed");
+        }
+
+        console.log("Protected API response:", apiData);
 
         console.log("ID token successfully verified!");
         console.log("JWT Header:", protectedHeader);
