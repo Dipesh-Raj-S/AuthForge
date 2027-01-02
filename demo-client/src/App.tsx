@@ -1,4 +1,5 @@
-
+import { createRemoteJWKSet, jwtVerify } from "jose";
+// import { decodeJwt } from "jose";
 function generateCodeVerifier() {
   const array = new Uint8Array(32);
 
@@ -27,6 +28,10 @@ async function generateCodeChallenge(verifier: string) {
     .replace(/\//g, "_")
     .replace(/=+$/, "");
 }
+//createRemoteJWKSet() creates a remote key resolver. It fetches AuthForge's public keys and selects the correct key using the JWT's kid.
+const JWKS = createRemoteJWKSet(
+  new URL("http://localhost:8000/.well-known/jwks.json")
+); 
 
 function App() {
   const currentPath = window.location.pathname;
@@ -39,6 +44,9 @@ function App() {
     const state = params.get("state");
     const error = params.get("error");
 
+    const nonce = state
+      ? sessionStorage.getItem(`oidc_nonce_${state}`)
+      : null;
     const verifier = state
       ? sessionStorage.getItem(`pkce_verifier_${state}`)
       : null;
@@ -52,7 +60,7 @@ function App() {
       );
     }
 
-    if (!code || !state || !verifier) {
+    if (!code || !state || !verifier ||  !nonce) {
       return (
         <main>
           <h1>Authorization Failed</h1>
@@ -85,8 +93,37 @@ function App() {
         if (!response.ok) {
           throw new Error(data.detail || "Token exchange failed");
         }
+        // const unverifiedPayload = decodeJwt(data.id_token);
 
-        console.log("Token response:", data);
+        // console.log("Actual issuer:", unverifiedPayload.iss);
+        // console.log("Expected issuer:", "http://localhost:8000");
+
+        // Verify ID token signature and claims
+        const { payload, protectedHeader } = await jwtVerify(
+          data.id_token,
+          JWKS,
+          {
+            issuer: "http://localhost:8000",
+            audience: "demo-client"
+          }
+        );
+        /*
+        The jose library:
+        - Reads the JWT header and its kid.
+        - Finds the matching public key from AuthForge's JWKS.
+        - Verifies the RS256 signature.
+        - Checks the issuer.
+        - Checks the audience.
+        - Validates expiration (exp).
+        */
+        // Verify nonce
+        if (payload.nonce !== nonce) {
+          throw new Error("ID token nonce mismatch");
+        }
+
+        console.log("ID token successfully verified!");
+        console.log("JWT Header:", protectedHeader);
+        console.log("Verified ID token payload:", payload);
 
         return data;
 
@@ -127,6 +164,7 @@ function App() {
 
     // 4. Store verifier for the upcoming token exchange
     sessionStorage.setItem(`pkce_verifier_${state}`, verifier);
+    sessionStorage.setItem(`oidc_nonce_${state}`, nonce); //storing nonce as we need it during the jwks verification
 
     // 5. Construct authorization request
     const params = new URLSearchParams({

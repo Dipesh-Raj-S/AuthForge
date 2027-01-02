@@ -49,7 +49,7 @@ def token(
     access_token=create_jwt_token(access_token_payload)
 
     id_token_payload={
-        "iss":"http:localhost:8000",
+        "iss":"http://localhost:8000",
         "sub":str(verified_record.user_id),
         "aud": client_id,
         "iat": now,
