@@ -5,10 +5,10 @@ from fastapi.security import HTTPBearer,HTTPAuthorizationCredentials
 from fastapi import Depends
 import jwt
 from fastapi import HTTPException, status
-from app.security import verify_access_token
+from app.security import verify_access_token, require_scope
 
 # Initialize the Bearer token extractor
-security=HTTPBearer()
+security=HTTPBearer()   #creates a reusable Bearer token extractor
 
 app = FastAPI(
     title="AuthForge Resource Server",
@@ -63,10 +63,8 @@ def protected_resource(credentials:HTTPAuthorizationCredentials=Depends(security
     }
 
 @app.get("/profile")
-def get_profile(
-    payload: dict = Depends(require_scope("read:profile"))
-):
+def get_profile(payload: dict = Depends(require_scope("read:profile"))):
     return {
-        "user_id": payload["sub"],
-        "message": "Profile accessed successfully"
+        "message": "Profile accessed successfully",
+        "user_id": payload["sub"]
     }

@@ -5,7 +5,7 @@ import jwt
 
 JWKS_URL = "http://localhost:8000/.well-known/jwks.json"
 
-jwks_client = jwt.PyJWKClient(JWKS_URL)
+jwks_client = jwt.PyJWKClient(JWKS_URL)#- PyJWKClient creates a client that retrieves and caches public signing keys.
 
 def verify_access_token(token: str):
     signing_key = jwks_client.get_signing_key_from_jwt(token)#This reads the JWT header, extracts its kid, and finds the corresponding public key from AuthForge's JWKS.
@@ -29,13 +29,13 @@ def verify_access_token(token: str):
     return payload
 
     """
+    RETURNED PAYLOAD HAS
     - sub: user ID
     - iss: issuer
     - aud: intended audience
     - scope: permissions
     - exp: expiration timestamp
     """
-
     """
     PyJWT:
 1. Decodes the JWT header and payload.
@@ -47,3 +47,30 @@ If verification succeeds, it returns the decoded payload.
 
 If verification fails, it raises an exception.
     """
+security = HTTPBearer()
+
+def require_scope(required_scope: str):
+
+    def scope_checker(credentials: HTTPAuthorizationCredentials = Depends(security)):
+        token = credentials.credentials
+
+        try:
+            payload = verify_access_token(token)
+        except jwt.InvalidTokenError:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or expired access token",
+                headers={"WWW-Authenticate": "Bearer"}
+            )
+
+        token_scopes = payload.get("scope", "").split()
+
+        if required_scope not in token_scopes:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Insufficient permissions"
+            )
+
+        return payload
+
+    return scope_checker
